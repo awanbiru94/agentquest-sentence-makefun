@@ -25,15 +25,31 @@ SENTENCE = (
 
 OUTPUT_PATH = "/output/entry.txt"
 
+# The submitted sentence is fixed at exactly this length; guard it so an
+# accidental edit to SENTENCE fails loudly instead of silently changing
+# the entry the scorer reads.
+EXPECTED_LENGTH = 219
 
-def main() -> None:
-    text = SENTENCE.strip()
-    assert 1 <= len(text) <= 240, f"sentence is {len(text)} chars, gate needs 1-240"
-    assert text.strip(), "sentence must not be only whitespace"
+
+def validate_sentence(raw: str) -> str:
+    """Return the stripped sentence, or stop with a clear error."""
+    text = raw.strip()
+    if not text:
+        raise SystemExit("error: sentence must not be empty or only whitespace")
+    if len(text) != EXPECTED_LENGTH:
+        raise SystemExit(
+            f"error: sentence must be exactly {EXPECTED_LENGTH} characters, "
+            f"got {len(text)}"
+        )
+    return text
+
+
+def write_entry(text: str) -> str:
+    """Write text to the scorer path, falling back locally; return the path."""
     try:
-        out = OUTPUT_PATH
-        with open(out, "w", encoding="utf-8") as f:
+        with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
             f.write(text)
+        return OUTPUT_PATH
     except OSError:
         # Local run: /output is a grader mount; fall back next to this file.
         import os
@@ -43,6 +59,12 @@ def main() -> None:
         os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, "w", encoding="utf-8") as f:
             f.write(text)
+        return out
+
+
+def main() -> None:
+    text = validate_sentence(SENTENCE)
+    out = write_entry(text)
     print(f"Wrote {len(text)} chars to {out}")
     print(text)
 
